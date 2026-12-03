@@ -23,7 +23,7 @@
     "operatingSystem": "Any",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "url": "https://sqlformat.io/diff",
-    "dateModified": "2026-11-01"
+    "dateModified": "2026-12-03"
   }
   </script>
   <script type="application/ld+json">
@@ -47,7 +47,10 @@
       {"@type": "Question", "name": "Can I compare SQL without uploading my queries?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. All comparison happens locally in your browser using JavaScript. Your SQL is never sent to a server, so it is safe to compare proprietary or sensitive queries."}},
       {"@type": "Question", "name": "What is the difference between a SQL diff and a text diff?", "acceptedAnswer": {"@type": "Answer", "text": "A plain text diff compares raw characters or lines, so reformatting shows up as a change. A SQL-aware diff tokenizes the query first and highlights the tokens that actually changed, so a change from JOIN to LEFT JOIN is obvious while extra whitespace or casing is ignored."}},
       {"@type": "Question", "name": "Can I compare stored procedures and full scripts, not just single queries?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Anything that is valid SQL text works: a single statement, a view definition, a stored procedure body or an entire migration script. Stored procedure comparisons are the most common case - paste the version from staging and the version from production, and the tool highlights the lines and tokens that differ, including changed WHERE clauses, new columns and renamed variables."}},
-      {"@type": "Question", "name": "How is this different from Redgate SQL Compare or a desktop diff tool?", "acceptedAnswer": {"@type": "Answer", "text": "Desktop tools such as Redgate SQL Compare connect to two live databases and compare the schema objects themselves, which needs installed software, a licence and database credentials. This tool compares the SQL text in your browser: no install, no signup and no credentials. Use it when you already have the two scripts - a query rewrite, a migration file, a procedure body - and simply want to see the differences."}}
+      {"@type": "Question", "name": "How is this different from Redgate SQL Compare or a desktop diff tool?", "acceptedAnswer": {"@type": "Answer", "text": "Desktop tools such as Redgate SQL Compare connect to two live databases and compare the schema objects themselves, which needs installed software, a licence and database credentials. This tool compares the SQL text in your browser: no install, no signup and no credentials. Use it when you already have the two scripts - a query rewrite, a migration file, a procedure body - and simply want to see the differences."}},
+      {"@type": "Question", "name": "How do I compare two SQL files for differences?", "acceptedAnswer": {"@type": "Answer", "text": "Paste the contents of each file into panel A and panel B. The tokenizer strips formatting noise such as indentation, casing and line breaks, so a .sql file exported from MySQL Workbench can be compared against one exported from DBeaver, pgAdmin or SSMS without every line showing up as a false change. Values that legitimately differ between dumps - AUTO_INCREMENT counters, timestamps, DEFINER clauses and comments - should be stripped first or ignored while reading the diff."}},
+      {"@type": "Question", "name": "How do I compare SQL scripts from two releases or environments?", "acceptedAnswer": {"@type": "Answer", "text": "Export the object source from each environment, then diff the two exports. In MySQL use SHOW CREATE PROCEDURE, in PostgreSQL use pg_get_functiondef() or psql's \\sf command, and in SQL Server read sys.sql_modules or run sp_helptext. The exports carry tool-specific headers (DELIMITER, GO, SET ANSI_NULLS) which the diff reports as added or removed lines - read past those and focus on changed predicates, join types, column lists and defaults."}},
+      {"@type": "Question", "name": "How do I review a migration script before deploying it?", "acceptedAnswer": {"@type": "Answer", "text": "Compare the migration against the schema definition currently in production and check five things: dropped or renamed columns that application code still references, UPDATE and DELETE statements whose WHERE clause changed or disappeared, new NOT NULL columns without a default, index additions and drops that could change query plans, and whether the whole script is wrapped in a transaction. Diffing the before and after files catches what a visual read misses."}}
     ]
   }
   </script>
@@ -290,6 +293,7 @@
     .toast.show { opacity: 1; transform: translateY(0); }
     .content-section { margin-bottom: 36px; }
     .content-section h2 { font-size: 1.3rem; margin-bottom: 12px; }
+    .content-section h3 { font-size: 1.02rem; margin: 20px 0 8px; color: var(--text); }
     .content-section p { color: var(--text2); line-height: 1.7; margin-bottom: 12px; }
     .content-section ul, .content-section ol { color: var(--text2); line-height: 1.7; padding-left: 20px; margin-bottom: 12px; }
     .content-section li { margin-bottom: 6px; }
@@ -440,6 +444,30 @@ WHERE o.status = 'completed';
   </div>
 
   <div class="content-section">
+    <h2>SQL Version Comparison: Migration Scripts, Releases and Stored Procedures</h2>
+    <p>Most comparisons on this page are one query against another. The harder question in real projects is which <em>version</em> of the SQL is actually live: the procedure in your repository, the one that was deployed last Tuesday, and the one running in production have a habit of drifting apart quietly. A SQL version comparison is the same operation as any other diff &mdash; two blocks of text, one screen &mdash; but the workflow around it matters, because the two sides usually come from different tools and carry different formatting.</p>
+
+    <h3>Compare the release that shipped with the one still running</h3>
+    <p>Export the object source from each environment instead of copying it out of a GUI: MySQL has <code>SHOW CREATE PROCEDURE</code>, PostgreSQL has <code>pg_get_functiondef()</code> and psql's <code>\sf</code>, SQL Server has <code>sys.sql_modules</code> and <code>sp_helptext</code>. Those exports arrive with tool-specific headers &mdash; <code>DELIMITER</code> lines, <code>GO</code> batch separators, <code>SET ANSI_NULLS ON</code> preambles &mdash; which the diff will honestly report as added or removed lines. Read past them. The lines that matter are the changed <code>WHERE</code> predicates, a <code>JOIN</code> that became a <code>LEFT JOIN</code>, a dropped column, a changed default. Those are the changes that alter results, and they are the ones a token-level diff keeps visible while whitespace and casing stay quiet.</p>
+    <p>If one side refuses to compare because the export is truncated or a statement is malformed, check it in the <a href="/validate">SQL syntax checker</a> first. A half-copied procedure produces a diff full of noise that looks like a rewrite.</p>
+
+    <h3>Compare two SQL files without a diff plugin</h3>
+    <p>Comparing two <code>.sql</code> files is the most common version-comparison job: a migration written by hand against one generated by a tool, a schema dump from staging against a dump from production, or <code>V1__init.sql</code> against <code>V2__add_index.sql</code>. Paste the file contents into the two panels. Because the comparison runs on tokens rather than raw bytes, a file exported from MySQL Workbench can be checked against one exported from DBeaver, pgAdmin or SSMS without every single line lighting up as a false change.</p>
+    <p>Two things still deserve manual attention before you trust the result. Dumps carry values that legitimately differ between environments &mdash; <code>AUTO_INCREMENT</code> counters, <code>OWNER</code> clauses, creation timestamps, <code>DEFINER</code> on views and procedures &mdash; so strip or ignore those or they will dominate the diff. And very large dump files are easier to work with once they are formatted: run them through the <a href="/">SQL formatter</a> or the <a href="/format-large-sql-files-online">large-file formatter</a> first so both sides share one layout, then compare. If the goal is only file size, <a href="/minify">minify</a> instead &mdash; but never minify before a diff you intend to read.</p>
+
+    <h3>Migration script review: the five things to diff for</h3>
+    <p>A migration diff is a code review with a deploy attached, so read it in a fixed order rather than line by line:</p>
+    <ul>
+      <li><strong>Dropped or renamed columns</strong> &mdash; anything the application still selects will break the moment the migration lands.</li>
+      <li><strong>Changed or missing <code>WHERE</code> clauses</strong> on <code>UPDATE</code> and <code>DELETE</code> &mdash; an accidentally removed predicate turns a targeted fix into a full-table write.</li>
+      <li><strong>New <code>NOT NULL</code> columns without a default</strong> &mdash; these fail on any table that already has rows.</li>
+      <li><strong>Index additions and drops</strong> &mdash; a dropped index is invisible in the data but shows up as a plan change; confirm with the <a href="/explain">EXPLAIN visualizer</a> before and after.</li>
+      <li><strong>Transaction boundaries</strong> &mdash; a migration that runs twelve statements without <code>BEGIN</code> leaves the schema half-applied when statement seven fails.</li>
+    </ul>
+    <p>Diffing the before and after files catches what a visual read misses: a single character inside a predicate, a comma that turned a two-column insert into a three-column one, a <code>LIMIT</code> that disappeared. The same habit applies to query rewrites &mdash; see <a href="/blog/how-to-compare-two-sql-queries">how to compare two SQL queries</a> and the <a href="/blog/sql-query-optimization-tips">query optimization tips</a> for the performance side of the same review.</p>
+  </div>
+
+  <div class="content-section">
     <h2>FAQ</h2>
     <p><strong>How do I compare two SQL queries online?</strong><br>Paste the original query into panel A and the modified query into panel B, then click <strong>Compare</strong> or press <code>Ctrl+Enter</code>. Added lines are marked green, removed lines red, and modified lines orange, with the exact changed tokens highlighted inline. No signup and no upload required.</p>
     <p><strong>Is this SQL compare tool free?</strong><br>Yes. The SQL diff tool is completely free &mdash; no account, no usage limits, no file-size paywall. The comparison runs entirely in your browser.</p>
@@ -448,6 +476,9 @@ WHERE o.status = 'completed';
     <p><strong>What is the difference between a SQL diff and a text diff?</strong><br>A plain text diff compares raw characters or lines, so reformatting shows up as a change. A SQL-aware diff tokenizes the query first and highlights the tokens that actually changed, so a change from <code>JOIN</code> to <code>LEFT JOIN</code> is obvious while extra whitespace or casing is ignored.</p>
     <p><strong>Can I compare stored procedures and full scripts, not just single queries?</strong><br>Yes. Anything that is valid SQL text works: a single statement, a view definition, a stored procedure body or an entire migration script. Stored procedure comparisons are the most common case &mdash; paste the version from staging and the version from production, and the tool highlights the lines and tokens that differ, including changed <code>WHERE</code> clauses, new columns and renamed variables.</p>
     <p><strong>How is this different from Redgate SQL Compare or a desktop diff tool?</strong><br>Desktop tools such as Redgate SQL Compare connect to two live databases and compare the schema objects themselves, which needs installed software, a licence and database credentials. This tool compares the SQL text in your browser: no install, no signup and no credentials. Use it when you already have the two scripts &mdash; a query rewrite, a migration file, a procedure body &mdash; and simply want to see the differences.</p>
+    <p><strong>How do I compare two SQL files for differences?</strong><br>Paste the contents of each file into panel A and panel B. The tokenizer strips formatting noise such as indentation, casing and line breaks, so a .sql file exported from MySQL Workbench can be compared against one exported from DBeaver, pgAdmin or SSMS without every line showing up as a false change. Values that legitimately differ between dumps - AUTO_INCREMENT counters, timestamps, DEFINER clauses and comments - should be stripped first or ignored while reading the diff.</p>
+    <p><strong>How do I compare SQL scripts from two releases or environments?</strong><br>Export the object source from each environment, then diff the two exports. In MySQL use SHOW CREATE PROCEDURE, in PostgreSQL use pg_get_functiondef() or psql's \sf command, and in SQL Server read sys.sql_modules or run sp_helptext. The exports carry tool-specific headers (DELIMITER, GO, SET ANSI_NULLS) which the diff reports as added or removed lines - read past those and focus on changed predicates, join types, column lists and defaults.</p>
+    <p><strong>How do I review a migration script before deploying it?</strong><br>Compare the migration against the schema definition currently in production and check five things: dropped or renamed columns that application code still references, UPDATE and DELETE statements whose WHERE clause changed or disappeared, new NOT NULL columns without a default, index additions and drops that could change query plans, and whether the whole script is wrapped in a transaction. Diffing the before and after files catches what a visual read misses.</p>
   </div>
 
   <div style="margin:24px 0;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);">
