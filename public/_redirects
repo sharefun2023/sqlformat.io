@@ -32,3 +32,7 @@
 /instant-sql-formatter.html /auto-format-sql-online 301
 /sql-minifier-online /minify 301
 /sql-minifier-online.html /minify 301
+/sql-diff-online /diff 301
+/sql-diff-online.html /diff 301
+/free-online-sql-pretty-printer /pretty-print 301
+/free-online-sql-pretty-printer.html /pretty-print 301
